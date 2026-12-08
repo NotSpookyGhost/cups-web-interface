@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { apiClient } from '../api/client';
 import type { LogEntry } from '../types/cups';
+import { splitLogTimestamp } from '../utils/format';
 import {
   AlertTriangle,
   XCircle,
@@ -451,7 +452,7 @@ export const LogsViewer: React.FC = () => {
 
       {/* Unified Log Table */}
       <div className="bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div className="hidden md:grid md:grid-cols-[170px_84px_1fr_auto] gap-3 py-2.5 px-4 bg-slate-50 dark:bg-slate-900/60 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+        <div className="hidden md:grid md:grid-cols-[124px_84px_1fr_auto] gap-3 py-2.5 px-4 bg-slate-50 dark:bg-slate-900/60 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
           <span>Timestamp</span>
           <span>Level</span>
           <span>Event &amp; Queue</span>
@@ -501,6 +502,8 @@ export const LogsViewer: React.FC = () => {
                 icon = <Info className="h-3.5 w-3.5 text-slate-400 shrink-0" />;
               }
 
+              const stamp = splitLogTimestamp(entry.raw_date || '');
+
               return (
                 <div
                   key={idx}
@@ -513,10 +516,22 @@ export const LogsViewer: React.FC = () => {
                   }`}
                 >
                   {/* Standard Log Line Row */}
-                  <div className="py-3 px-4 flex flex-col md:grid md:grid-cols-[170px_84px_1fr_auto] md:items-start gap-2.5 md:gap-3 text-xs font-mono">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 shrink-0 select-none">
-                      <span className="shrink-0" aria-hidden="true">{icon}</span>
-                      <span className="truncate">{entry.raw_date}</span>
+                  <div className="py-3 px-4 flex flex-col md:grid md:grid-cols-[124px_84px_1fr_auto] md:items-start gap-2.5 md:gap-3 text-xs font-mono">
+                    <div
+                      className="flex items-start gap-2 text-slate-500 dark:text-slate-400 shrink-0 select-none"
+                      title={entry.raw_date}
+                    >
+                      <span className="shrink-0 mt-0.5" aria-hidden="true">{icon}</span>
+                      {stamp ? (
+                        // Time first: it is what changes from row to row. On
+                        // narrow screens the two sit on one line.
+                        <span className="flex flex-row md:flex-col gap-x-2 gap-y-0.5 whitespace-nowrap">
+                          <span className="text-slate-900 dark:text-slate-200">{stamp.time}</span>
+                          <span>{stamp.date}</span>
+                        </span>
+                      ) : (
+                        <span className="truncate">{entry.raw_date}</span>
+                      )}
                     </div>
 
                     <div>
