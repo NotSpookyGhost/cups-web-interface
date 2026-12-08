@@ -66,7 +66,7 @@ func (a *CLIAdapter) runCommand(ctx context.Context, name string, args ...string
 		defer cancel()
 	}
 
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := withCUPSLocale(exec.CommandContext(ctx, name, args...))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -161,7 +161,7 @@ func (a *CLIAdapter) sharedQueues(ctx context.Context) map[string]bool {
 		"    ATTR naturalLanguage attributes-natural-language en\n" +
 		"    ATTR keyword requested-attributes printer-name,printer-is-shared\n" +
 		"}\n"
-	cmd := exec.CommandContext(ctx, "ipptool", "-tv", "ipp://localhost/", "/dev/stdin")
+	cmd := withCUPSLocale(exec.CommandContext(ctx, "ipptool", "-tv", "ipp://localhost/", "/dev/stdin"))
 	cmd.Stdin = strings.NewReader(req)
 	out, _ := cmd.Output()
 	return ParseSharedQueues(string(out))
@@ -276,7 +276,7 @@ func (a *CLIAdapter) fetchIPPJobTitles(ctx context.Context) map[string]string {
 		"    ATTR keyword requested-attributes job-id,job-name,document-name-supplied,com.apple.print.JobInfo.PMJobName\n" +
 		"}\n"
 
-	cmd := exec.CommandContext(ctx, "ipptool", "-t", "-v", "ipp://localhost:631/jobs", "/dev/stdin")
+	cmd := withCUPSLocale(exec.CommandContext(ctx, "ipptool", "-t", "-v", "ipp://localhost:631/jobs", "/dev/stdin"))
 	cmd.Stdin = strings.NewReader(ippReq)
 	out, err := cmd.Output()
 	if err != nil {
@@ -889,7 +889,7 @@ func (a *CLIAdapter) PrintTestPage(name string) (string, error) {
 		out, err = a.runCommand(ctx, "lp", "-d", name, "-t", "CUPS Test Page", testFile)
 	} else {
 		// Fallback: send simple text stream
-		cmd := exec.CommandContext(ctx, "lp", "-d", name, "-t", "CUPS Test Page")
+		cmd := withCUPSLocale(exec.CommandContext(ctx, "lp", "-d", name, "-t", "CUPS Test Page"))
 		cmd.Stdin = strings.NewReader("CUPS webui Test Page\nPrinter: " + name + "\nDate: " + time.Now().Format(time.RFC1123) + "\n")
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout = &stdout
@@ -1162,7 +1162,7 @@ func (a *CLIAdapter) ValidatePPD(content []byte) (*PPDValidationResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "cupstestppd", "-v", tmpFile.Name())
+	cmd := withCUPSLocale(exec.CommandContext(ctx, "cupstestppd", "-v", tmpFile.Name()))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

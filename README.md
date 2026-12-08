@@ -142,7 +142,7 @@ make test
 
 ## Architecture
 
-- **Backend (`cmd/cups-webui/main.go`, `internal/api/`, `internal/cups/`)**: Pure Go, standard library only, using `net/http` and the native CUPS command-line tools (`lpstat`, `lpadmin`, `lpoptions`, `cancel`, `cupsctl`, `cupsdisable`, `cupsenable`, `cupsaccept`, `cupsreject`, `ipptool`).
+- **Backend (`cmd/cups-webui/main.go`, `internal/api/`, `internal/cups/`)**: Pure Go, standard library only, using `net/http` and the native CUPS command-line tools (`lpstat`, `lpadmin`, `lpoptions`, `cancel`, `cupsctl`, `cupsdisable`, `cupsenable`, `cupsaccept`, `cupsreject`, `ipptool`). The tools are run with a fixed English locale, because the app reads the text they print and they would otherwise print it in the Mac's system language.
 - **Frontend (`web/`)**: React 19 + TypeScript + Tailwind CSS v4 SPA, compiled directly into `internal/web/dist` and embedded into the Go binary with `go:embed`.
 - **Packaging**: Single executable (`./bin/cups-webui`) with zero runtime dependencies.
 
