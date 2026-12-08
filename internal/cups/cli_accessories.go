@@ -86,7 +86,7 @@ func (s *cliAccessorySource) DriverPPD(nickName string) (string, []byte, error) 
 		if _, err := os.Stat(bin); err != nil {
 			continue
 		}
-		cmd := exec.CommandContext(ctx, bin, "cat", driverName)
+		cmd := withCUPSLocale(exec.CommandContext(ctx, bin, "cat", driverName))
 		cmd.Stdin = nil
 		data, err := cmd.Output()
 		if err != nil {
@@ -160,7 +160,7 @@ func (s *cliAccessorySource) PrinterAttributes(uri string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ipptool", "-tv", "-T", "10", uri, "get-printer-attributes.test")
+	cmd := withCUPSLocale(exec.CommandContext(ctx, "ipptool", "-tv", "-T", "10", uri, "get-printer-attributes.test"))
 	out, err := cmd.CombinedOutput()
 	text := string(out)
 	// ipptool exits non-zero when a test "fails" (for example a badly encoded
@@ -191,7 +191,7 @@ func (s *cliAccessorySource) QueueUUID(name string) (string, error) {
 		"}\n"
 	ctx, cancel := context.WithTimeout(context.Background(), s.a.timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ipptool", "-tv", uri, "/dev/stdin")
+	cmd := withCUPSLocale(exec.CommandContext(ctx, "ipptool", "-tv", uri, "/dev/stdin"))
 	cmd.Stdin = strings.NewReader(req)
 	out, _ := cmd.Output()
 	for _, v := range ParseIPPToolAttributes(string(out))["printer-uuid"] {

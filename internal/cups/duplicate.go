@@ -298,7 +298,7 @@ func (a *CLIAdapter) queueAttributes(name string) (map[string]string, error) {
 		"}\n"
 	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ipptool", "-tv", uri, "/dev/stdin")
+	cmd := withCUPSLocale(exec.CommandContext(ctx, "ipptool", "-tv", uri, "/dev/stdin"))
 	cmd.Stdin = strings.NewReader(req)
 	out, _ := cmd.Output()
 	if !strings.Contains(string(out), "status-code = successful-ok") {
