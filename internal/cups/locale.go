@@ -18,10 +18,25 @@ const cupsLocale = "en_US.UTF-8"
 // its own helpers, and the CUPS library treats that as "trust LANG"). Without
 // these, a Mac set to Swedish, German, Japanese... shows no queues at all.
 // LC_ALL is set as well for systems where the tools follow the usual rules.
-var cupsLocaleVars = map[string]string{
-	"SOFTWARE": "CUPS",
-	"LANG":     cupsLocale,
-	"LC_ALL":   cupsLocale,
+var cupsLocaleVars = []struct{ name, value string }{
+	{"SOFTWARE", "CUPS"},
+	{"LANG", cupsLocale},
+	{"LC_ALL", cupsLocale},
+}
+
+// replacedByCUPSLocale reports whether an inherited variable is dropped:
+// the ones set above, and LANGUAGE and LC_MESSAGES, which would override
+// LANG on some systems.
+func replacedByCUPSLocale(name string) bool {
+	if name == "LANGUAGE" || name == "LC_MESSAGES" {
+		return true
+	}
+	for _, v := range cupsLocaleVars {
+		if v.name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // cupsEnviron returns base with the CUPS locale variables replaced or added.
@@ -29,15 +44,12 @@ var cupsLocaleVars = map[string]string{
 func cupsEnviron(base []string) []string {
 	env := make([]string, 0, len(base)+len(cupsLocaleVars))
 	for _, kv := range base {
-		name, _, _ := strings.Cut(kv, "=")
-		// LANGUAGE and LC_MESSAGES would override LANG on some systems.
-		if _, set := cupsLocaleVars[name]; set || name == "LANGUAGE" || name == "LC_MESSAGES" {
-			continue
+		if name, _, _ := strings.Cut(kv, "="); !replacedByCUPSLocale(name) {
+			env = append(env, kv)
 		}
-		env = append(env, kv)
 	}
-	for _, name := range []string{"SOFTWARE", "LANG", "LC_ALL"} {
-		env = append(env, name+"="+cupsLocaleVars[name])
+	for _, v := range cupsLocaleVars {
+		env = append(env, v.name+"="+v.value)
 	}
 	return env
 }

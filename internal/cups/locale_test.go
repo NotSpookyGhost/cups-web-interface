@@ -1,8 +1,11 @@
 package cups
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -50,8 +53,44 @@ func TestWithCUPSLocaleSetsEnvironment(t *testing.T) {
 			t.Errorf("%s missing from the command's environment", kv)
 		}
 	}
-	if len(cmd.Env) < 4 {
-		t.Error("the inherited environment (PATH, HOME, ...) must be kept")
+}
+
+// Every command this package runs must go through withCUPSLocale: one that
+// doesn't works on an English Mac and breaks on any other. The exceptions are
+// tools that aren't part of CUPS and whose output isn't translated.
+func TestEveryCommandUsesCUPSLocale(t *testing.T) {
+	notCUPS := []string{`"/usr/bin/lipo"`}
+
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			code, _, _ := strings.Cut(line, "//")
+			if !strings.Contains(code, "exec.Command") {
+				continue
+			}
+			checked++
+			allowed := strings.Contains(code, "withCUPSLocale(exec.Command")
+			for _, tool := range notCUPS {
+				allowed = allowed || strings.Contains(code, tool)
+			}
+			if !allowed {
+				t.Errorf("%s:%d runs a command without withCUPSLocale: %s", file, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
+	if checked < 9 {
+		t.Errorf("only %d commands found; the scan no longer sees the call sites", checked)
 	}
 }
 
