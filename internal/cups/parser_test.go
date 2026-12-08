@@ -239,3 +239,43 @@ device for Net_Queue: socket://192.168.1.50:9100
 		}
 	}
 }
+
+func TestParseJobsOutputDecodesQueueNames(t *testing.T) {
+	const rest = " willemg          36864   Tue Dec  8 16:35:25 2026\n"
+	tests := []struct {
+		name    string
+		jobID   string // as lpstat prints it
+		printer string
+		id      string
+	}{
+		{"Japanese", "%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF-73", "こんにちは", "73"},
+		{"ASCII prefix then Japanese", "PD2799_%E3%83%97%E3%83%AA%E3%83%B3%E3%82%BF-71", "PD2799_プリンタ", "71"},
+		{"no escapes", "Demo2_[Mac.local](Mobility)-70", "Demo2_[Mac.local](Mobility)", "70"},
+		{"dash inside a decoded name", "B%C3%BCro-Drucker-69", "Büro-Drucker", "69"},
+		// As lpstat printed a live queue named "zz_pct%41_x": the name's own
+		// "%" is escaped, so it is not mistaken for an escape of "A".
+		{"literal percent that looks like an escape", "zz_pct%2541_x-75", "zz_pct%41_x", "75"},
+		{"malformed escape is left as printed", "Broken%ZZname-67", "Broken%ZZname", "67"},
+		{"ASCII control character is left as printed", "Bad%0Aname-66", "Bad%0Aname", "66"},
+		{"C1 control character is left as printed", "Bad%C2%85name-64", "Bad%C2%85name", "64"},
+		{"invalid UTF-8 is left as printed", "Not%FFutf8-65", "Not%FFutf8", "65"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			jobs := ParseJobsOutput(tt.jobID+rest, "completed")
+			if len(jobs) != 1 {
+				t.Fatalf("got %d jobs, want 1", len(jobs))
+			}
+			j := jobs[0]
+			if j.Printer != tt.printer || j.ID != tt.id {
+				t.Errorf("printer %q id %q, want %q %q", j.Printer, j.ID, tt.printer, tt.id)
+			}
+			if j.Title != tt.printer+"-"+tt.id {
+				t.Errorf("fallback title %q should use the same name as the printer", j.Title)
+			}
+			if j.SubmittedAt.IsZero() {
+				t.Error("time not parsed")
+			}
+		})
+	}
+}

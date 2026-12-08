@@ -31,3 +31,15 @@ export function formatAlert(alert: string): { label: string; severity: 'warning'
       return { label: alert.replace(/-/g, ' '), severity: 'info' };
   }
 }
+
+/**
+ * Splits a CUPS log timestamp ("09/Dec/2026:09:58:27 +1100") into the time
+ * and a short date, so a narrow column can show the time in full. The time is
+ * taken from the text as CUPS wrote it (already local time); the UTC offset
+ * is left out. Returns null for text in any other form.
+ */
+export function splitLogTimestamp(raw: string): { time: string; date: string } | null {
+  const m = /^(\d{1,2})\/([A-Za-z]{3})\/(\d{4}):(\d{2}:\d{2}:\d{2})/.exec(raw.trim());
+  if (!m) return null;
+  return { time: m[4], date: `${Number(m[1])} ${m[2]} ${m[3]}` };
+}
