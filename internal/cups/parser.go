@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -441,7 +442,7 @@ func decodeQueueNameFromURI(s string) string {
 		return s
 	}
 	for _, r := range decoded {
-		if r < 0x20 || r == 0x7f {
+		if unicode.IsControl(r) {
 			return s
 		}
 	}

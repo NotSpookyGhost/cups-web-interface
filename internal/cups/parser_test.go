@@ -241,38 +241,41 @@ device for Net_Queue: socket://192.168.1.50:9100
 }
 
 func TestParseJobsOutputDecodesQueueNames(t *testing.T) {
-	out := `%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF-73 willemg          36864   Tue Dec  8 16:35:25 2026
-PD2799_%E3%83%97%E3%83%AA%E3%83%B3%E3%82%BF-71 willemg         280576   Tue  8 Dec 16:28:52 2026
-Demo2_[Mac.local](Mobility)-70 willemg         1024   Tue Dec  8 16:00:00 2026
-B%C3%BCro-Drucker-69 anna         1024   Tue Dec  8 15:00:00 2026
-Sale_50%25_off-68 anna         1024   Tue Dec  8 14:00:00 2026
-Broken%ZZname-67 anna         1024   Tue Dec  8 13:00:00 2026
-Bad%0Aname-66 anna         1024   Tue Dec  8 12:00:00 2026
-Not%FFutf8-65 anna         1024   Tue Dec  8 11:00:00 2026
-`
-	jobs := ParseJobsOutput(out, "completed")
-	want := []struct{ printer, id string }{
-		{"こんにちは", "73"},
-		{"PD2799_プリンタ", "71"},
-		{"Demo2_[Mac.local](Mobility)", "70"},
-		{"Büro-Drucker", "69"},
-		{"Sale_50%_off", "68"},
-		{"Broken%ZZname", "67"}, // malformed escape: left as printed
-		{"Bad%0Aname", "66"},    // would decode to a control character
-		{"Not%FFutf8", "65"},    // would not be valid UTF-8
+	const rest = " willemg          36864   Tue Dec  8 16:35:25 2026\n"
+	tests := []struct {
+		name    string
+		jobID   string // as lpstat prints it
+		printer string
+		id      string
+	}{
+		{"Japanese", "%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF-73", "こんにちは", "73"},
+		{"ASCII prefix then Japanese", "PD2799_%E3%83%97%E3%83%AA%E3%83%B3%E3%82%BF-71", "PD2799_プリンタ", "71"},
+		{"no escapes", "Demo2_[Mac.local](Mobility)-70", "Demo2_[Mac.local](Mobility)", "70"},
+		{"dash inside a decoded name", "B%C3%BCro-Drucker-69", "Büro-Drucker", "69"},
+		// As lpstat printed a live queue named "zz_pct%41_x": the name's own
+		// "%" is escaped, so it is not mistaken for an escape of "A".
+		{"literal percent that looks like an escape", "zz_pct%2541_x-75", "zz_pct%41_x", "75"},
+		{"malformed escape is left as printed", "Broken%ZZname-67", "Broken%ZZname", "67"},
+		{"ASCII control character is left as printed", "Bad%0Aname-66", "Bad%0Aname", "66"},
+		{"C1 control character is left as printed", "Bad%C2%85name-64", "Bad%C2%85name", "64"},
+		{"invalid UTF-8 is left as printed", "Not%FFutf8-65", "Not%FFutf8", "65"},
 	}
-	if len(jobs) != len(want) {
-		t.Fatalf("got %d jobs, want %d", len(jobs), len(want))
-	}
-	for i, w := range want {
-		if jobs[i].Printer != w.printer || jobs[i].ID != w.id {
-			t.Errorf("job %d: printer %q id %q, want %q %q", i, jobs[i].Printer, jobs[i].ID, w.printer, w.id)
-		}
-		if jobs[i].SubmittedAt.IsZero() {
-			t.Errorf("job %d: time not parsed", i)
-		}
-	}
-	if jobs[0].Title != "こんにちは-73" {
-		t.Errorf("fallback title should use the decoded name: %q", jobs[0].Title)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			jobs := ParseJobsOutput(tt.jobID+rest, "completed")
+			if len(jobs) != 1 {
+				t.Fatalf("got %d jobs, want 1", len(jobs))
+			}
+			j := jobs[0]
+			if j.Printer != tt.printer || j.ID != tt.id {
+				t.Errorf("printer %q id %q, want %q %q", j.Printer, j.ID, tt.printer, tt.id)
+			}
+			if j.Title != tt.printer+"-"+tt.id {
+				t.Errorf("fallback title %q should use the same name as the printer", j.Title)
+			}
+			if j.SubmittedAt.IsZero() {
+				t.Error("time not parsed")
+			}
+		})
 	}
 }
