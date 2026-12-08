@@ -1064,8 +1064,11 @@ func (m *MockAdapter) AddPrinter(params AddPrinterParams) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if _, exists := m.printers[params.Name]; exists {
-		return fmt.Errorf("printer %q already exists", params.Name)
+	// CUPS treats queue names that differ only by case as the same queue.
+	for existing := range m.printers {
+		if strings.EqualFold(existing, params.Name) {
+			return fmt.Errorf("printer %q already exists", existing)
+		}
 	}
 
 	info := params.Description

@@ -62,6 +62,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/v1/printers/{name}", s.handleGetPrinter)
 	s.mux.HandleFunc("PUT /api/v1/printers/{name}", s.handleModifyPrinter)
 	s.mux.HandleFunc("PUT /api/v1/printers/{name}/driver", s.handleSetPrinterDriver)
+	s.mux.HandleFunc("POST /api/v1/printers/{name}/duplicate", s.handleDuplicatePrinter)
 	s.mux.HandleFunc("POST /api/v1/printers/{name}/test-page", s.handlePrintTestPage)
 	s.mux.HandleFunc("POST /api/v1/printers/{name}/pause", s.handlePausePrinter)
 	s.mux.HandleFunc("POST /api/v1/printers/{name}/resume", s.handleResumePrinter)

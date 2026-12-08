@@ -501,6 +501,35 @@ func (m *AccessoryManager) ReapplyOverrides(name string) error {
 	return m.Source.ApplyOptions(name, changes)
 }
 
+// CopyNotes gives a duplicated queue the source queue's notes, so values that
+// were set manually on the source are still shown as set manually on the
+// copy. The notes are tied to the copy's own printer-uuid. The source's notes
+// are not changed.
+func (m *AccessoryManager) CopyNotes(source, dest string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	notes, _, _, err := m.queueNotes(source)
+	if err != nil {
+		return err
+	}
+	if len(notes) == 0 {
+		return nil
+	}
+	// Drop anything left over from an earlier queue with the copy's name.
+	if err := m.Store.DeleteQueue(dest); err != nil {
+		return err
+	}
+	uuid, _ := m.Source.QueueUUID(dest)
+	set := make([]AccessoryOverride, 0, len(notes))
+	for _, ov := range notes {
+		ov.QueueUUID = uuid
+		set = append(set, ov)
+	}
+	sort.Slice(set, func(i, j int) bool { return set[i].Option < set[j].Option })
+	return m.Store.Update(dest, set, nil)
+}
+
 // ForgetQueue drops the notes of a deleted queue.
 func (m *AccessoryManager) ForgetQueue(name string) error {
 	return m.Store.DeleteQueue(name)

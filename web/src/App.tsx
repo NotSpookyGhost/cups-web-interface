@@ -7,6 +7,7 @@ import { JobQueueTable } from './components/JobQueueTable';
 import { StuckJobsBanner } from './components/StuckJobsBanner';
 import { PrinterConfigModal, type ConfigModalTab } from './components/PrinterConfigModal';
 import { DeletePrinterModal } from './components/DeletePrinterModal';
+import { DuplicatePrinterModal } from './components/DuplicatePrinterModal';
 import { FleetAuditModal } from './components/FleetAuditModal';
 import { AddPrinterModal } from './components/AddPrinterModal';
 import { ServerSettingsModal } from './components/ServerSettingsModal';
@@ -41,6 +42,7 @@ export function App() {
 
   // Delete printer modal state
   const [deleteModalPrinter, setDeleteModalPrinter] = useState<Printer | null>(null);
+  const [duplicateModalPrinter, setDuplicateModalPrinter] = useState<Printer | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Dark mode (defaults to light mode)
@@ -479,6 +481,7 @@ export function App() {
                   setDeleteModalPrinter(p);
                   setIsDeleteModalOpen(true);
                 }}
+                onDuplicate={(p) => setDuplicateModalPrinter(p)}
                 onAddPrinter={() => setIsAddPrinterOpen(true)}
                 onOpenServerSettings={() => setIsServerSettingsOpen(true)}
                 onPrintTestPage={handlePrintTestPage}
@@ -550,6 +553,25 @@ export function App() {
           onClose={() => setIsDeleteModalOpen(false)}
           onConfirmDelete={handleDeletePrinter}
         />
+
+        {/* Duplicate Queue Modal */}
+        {duplicateModalPrinter && (
+          <DuplicatePrinterModal
+            key={duplicateModalPrinter.name}
+            printer={duplicateModalPrinter}
+            existingNames={printers.map((p) => p.name)}
+            onClose={() => setDuplicateModalPrinter(null)}
+            onDuplicated={(newName) => {
+              showToast(`Queue duplicated as "${newName}"`);
+              fetchData(false);
+            }}
+            onEditCopy={(copy) => {
+              setConfigModalPrinter(copy);
+              setConfigModalTab('details');
+              setIsConfigModalOpen(true);
+            }}
+          />
+        )}
 
         {/* Fleet Audit Modal */}
         <FleetAuditModal

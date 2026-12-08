@@ -286,6 +286,23 @@ export const api = {
     return handleResponse<{ status: string; message: string; name: string }>(res);
   },
 
+  /**
+   * Creates a copy of a queue under a new name. Pass uri or description only
+   * to give the copy a different address or description than the original.
+   */
+  async duplicatePrinter(
+    name: string,
+    newName: string,
+    changes: { uri?: string; description?: string } = {},
+  ): Promise<{ status: string; message: string; name: string; warnings: string[] }> {
+    const res = await apiFetch(`${API_BASE}/printers/${encodeURIComponent(name)}/duplicate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_name: newName, ...changes }),
+    });
+    return handleResponse<{ status: string; message: string; name: string; warnings: string[] }>(res);
+  },
+
   async modifyPrinter(name: string, params: ModifyPrinterParams): Promise<void> {
     const res = await apiFetch(`${API_BASE}/printers/${encodeURIComponent(name)}`, {
       method: 'PUT',

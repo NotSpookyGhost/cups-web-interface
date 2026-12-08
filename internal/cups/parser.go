@@ -371,3 +371,52 @@ func ParseIPPJobTitlesOutput(output string) map[string]string {
 	return titles
 }
 
+// ParseSharedQueues reads `ipptool -tv` output of a CUPS-Get-Printers request
+// for printer-name and printer-is-shared, and returns queue name -> shared.
+// Each queue's attributes form a block; blocks are divided by a separator line.
+func ParseSharedQueues(output string) map[string]bool {
+	result := map[string]bool{}
+	name, shared, inResponse := "", false, false
+	flush := func() {
+		if name != "" {
+			result[name] = shared
+		}
+		name, shared = "", false
+	}
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if !inResponse {
+			// Skip the echo of the request.
+			inResponse = strings.HasPrefix(line, "status-code = ")
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "-- separator --"):
+			flush()
+		case strings.HasPrefix(line, "printer-name ("):
+			if i := strings.Index(line, ") = "); i >= 0 {
+				name = unescapeIPPToolValue(line[i+4:])
+			}
+		case strings.HasPrefix(line, "printer-is-shared ("):
+			shared = strings.HasSuffix(line, "= true")
+		}
+	}
+	flush()
+	return result
+}
+
+// unescapeIPPToolValue removes the backslashes ipptool puts before some
+// characters in text values (for example "\[" for "[").
+func unescapeIPPToolValue(v string) string {
+	if !strings.Contains(v, "\\") {
+		return v
+	}
+	var b strings.Builder
+	for i := 0; i < len(v); i++ {
+		if v[i] == '\\' && i+1 < len(v) {
+			i++
+		}
+		b.WriteByte(v[i])
+	}
+	return b.String()
+}

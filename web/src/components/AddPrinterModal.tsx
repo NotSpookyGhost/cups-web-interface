@@ -17,6 +17,7 @@ import {
 import type { Printer, DriverInfo, PPDValidationResult, AddPrinterParams } from '../types/cups';
 import { api } from '../api/client';
 import { useModalDialog } from '../utils/useModalDialog';
+import { queueNameProblem, sanitizeQueueName } from '../utils/queueName';
 
 interface AddPrinterModalProps {
   isOpen: boolean;
@@ -117,8 +118,7 @@ export const AddPrinterModal: React.FC<AddPrinterModalProps> = ({
       setDescription(sanitized);
     } else {
       // Standard CUPS queue name restrictions: no space, no / \ ' " ? #
-      const sanitized = val.replace(/[\s/\\'"?#]/g, '_');
-      setName(sanitized);
+      setName(sanitizeQueueName(val));
     }
   };
 
@@ -172,6 +172,11 @@ export const AddPrinterModal: React.FC<AddPrinterModalProps> = ({
     const finalName = name.trim();
     if (!finalName) {
       setError('Queue name is required.');
+      return;
+    }
+    const nameProblem = queueNameProblem(finalName);
+    if (nameProblem) {
+      setError(nameProblem);
       return;
     }
 
@@ -616,12 +621,11 @@ export const AddPrinterModal: React.FC<AddPrinterModalProps> = ({
                       placeholder={safeNaming ? 'e.g. OfficeLaserJetPro' : 'e.g. Office_LaserJet_Pro'}
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
-                      maxLength={127}
                     />
                     <p id="add-printer-name-hint" className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       {safeNaming
                         ? 'Internal queue ID used by CUPS and PaperCut. Letters and numbers only (A–Z, 0–9).'
-                        : 'Internal queue ID used by CUPS and PaperCut. Max 127 characters; spaces and / \\ \' " ? # are replaced with _.'}
+                        : 'Internal queue ID used by CUPS and PaperCut. Any language can be used, up to 127 bytes; spaces and / \\ \' " ? # are replaced with _.'}
                     </p>
                   </div>
 

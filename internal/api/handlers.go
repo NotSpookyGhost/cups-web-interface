@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request) {
@@ -316,13 +317,21 @@ func (s *Server) handleAddPrinter(w http.ResponseWriter, r *http.Request) {
 
 	name := strings.TrimSpace(params.Name)
 	if !cups.IsValidPrinterName(name) {
-		writeError(w, http.StatusBadRequest, "invalid printer name: max 127 characters, must not start with '-', and no spaces, control characters or / \\ ' \" ? #")
+		writeError(w, http.StatusBadRequest, "invalid printer name: max 127 bytes, must not start with '-', and no spaces, control characters or / \\ ' \" ? #")
 		return
 	}
 
-	// Prevent silent queue overwriting
-	if existing, _ := s.adapter.GetPrinter(name); existing != nil {
-		writeError(w, http.StatusConflict, fmt.Sprintf("a printer queue named %q already exists; choose a different name or edit the existing printer", name))
+	// Prevent silent queue overwriting. CUPS ignores case in queue names, so
+	// "office" would overwrite an existing "Office".
+	printers, err := s.adapter.GetPrinters()
+	if err != nil {
+		// Without the list a clash can't be ruled out, and lpadmin would
+		// overwrite an existing queue.
+		writeError(w, http.StatusInternalServerError, "could not check for an existing queue with this name: "+err.Error())
+		return
+	}
+	if existing := cups.FindPrinterFold(printers, name); existing != nil {
+		writeError(w, http.StatusConflict, fmt.Sprintf("a printer queue named %q already exists; choose a different name or edit the existing printer", existing.Name))
 		return
 	}
 
@@ -350,6 +359,59 @@ func (s *Server) handleAddPrinter(w http.ResponseWriter, r *http.Request) {
 		"status":  "ok",
 		"message": "printer queue created successfully",
 		"name":    name,
+	})
+}
+
+// handleDuplicatePrinter creates a copy of a queue under a new name. The
+// source queue is not changed.
+func (s *Server) handleDuplicatePrinter(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !cups.IsValidPrinterName(name) {
+		writeError(w, http.StatusBadRequest, "invalid printer name")
+		return
+	}
+
+	// Duplicating runs several CUPS commands and, if one fails, waits for the
+	// half-made copy to be removed. Give the response longer than the
+	// server's default write timeout so the outcome always reaches the admin.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(cups.DuplicateTimeBudget))
+
+	var params cups.DuplicatePrinterParams
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&params); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	params.NewName = strings.TrimSpace(params.NewName)
+	params.URI = strings.TrimSpace(params.URI)
+
+	warnings, err := s.adapter.DuplicatePrinter(name, params)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if kind, ok := cups.IsDuplicateError(err); ok {
+			switch kind {
+			case cups.DuplicateInvalid:
+				status = http.StatusBadRequest
+			case cups.DuplicateNotFound:
+				status = http.StatusNotFound
+			case cups.DuplicateExists:
+				status = http.StatusConflict
+			case cups.DuplicateForbidden:
+				status = http.StatusForbidden
+			}
+		}
+		writeError(w, status, err.Error())
+		return
+	}
+	if warnings == nil {
+		warnings = []string{}
+	}
+
+	s.events.Broadcast(SSEEvent{Type: "printer_update", Action: "create", Target: params.NewName})
+	writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"status":   "ok",
+		"message":  "printer queue duplicated successfully",
+		"name":     params.NewName,
+		"warnings": warnings,
 	})
 }
 

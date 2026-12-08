@@ -47,6 +47,8 @@ type CLIAdapter struct {
 	// use when nil; tests can set their own.
 	Accessories *AccessoryManager
 	accOnce     sync.Once
+
+	dupMu sync.Mutex // one duplicate at a time, so two can't race for a name
 }
 
 // NewCLIAdapter creates a new CLI-based CUPS adapter.
@@ -108,7 +110,14 @@ func (a *CLIAdapter) GetPrinters() ([]Printer, error) {
 		ParsePrinterDetails(printersMap, detailsOut)
 	}
 
-	// 4. Fetch active jobs to compute QueuedJobsCount
+	// 4. Sharing isn't in lpstat's output; ask cupsd for it.
+	for name, shared := range a.sharedQueues(ctx) {
+		if p, ok := printersMap[name]; ok {
+			p.IsShared = shared
+		}
+	}
+
+	// 5. Fetch active jobs to compute QueuedJobsCount
 	activeJobs, _ := a.GetJobs("active", "")
 	for _, j := range activeJobs {
 		if p, ok := printersMap[j.Printer]; ok {
@@ -140,6 +149,22 @@ func (a *CLIAdapter) GetPrinters() ([]Printer, error) {
 	})
 
 	return result, nil
+}
+
+// sharedQueues returns each queue's printer-is-shared value, read with one
+// CUPS-Get-Printers request. The map is empty if cupsd can't be asked.
+func (a *CLIAdapter) sharedQueues(ctx context.Context) map[string]bool {
+	req := "{\n" +
+		"    OPERATION CUPS-Get-Printers\n" +
+		"    GROUP operation-attributes-tag\n" +
+		"    ATTR charset attributes-charset utf-8\n" +
+		"    ATTR naturalLanguage attributes-natural-language en\n" +
+		"    ATTR keyword requested-attributes printer-name,printer-is-shared\n" +
+		"}\n"
+	cmd := exec.CommandContext(ctx, "ipptool", "-tv", "ipp://localhost/", "/dev/stdin")
+	cmd.Stdin = strings.NewReader(req)
+	out, _ := cmd.Output()
+	return ParseSharedQueues(string(out))
 }
 
 // GetPrinter retrieves a single printer by name.
@@ -718,7 +743,7 @@ func (a *CLIAdapter) AddPrinter(params AddPrinterParams) error {
 	defer cancel()
 
 	if !IsValidPrinterName(params.Name) {
-		return fmt.Errorf("invalid printer name %q: max 127 characters, must not start with '-', and no spaces, control characters or / \\ ' \" ? #", params.Name)
+		return fmt.Errorf("invalid printer name %q: max 127 bytes, must not start with '-', and no spaces, control characters or / \\ ' \" ? #", params.Name)
 	}
 	if !IsValidPrinterURI(params.URI) {
 		return fmt.Errorf("invalid printer connection URI %q: use an ipp, ipps, http, https, socket, lpd, usb, smb, dnssd or mdns address (or file:/dev/null for a null queue) without control characters or malformed %%-escapes", params.URI)

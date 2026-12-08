@@ -5,6 +5,7 @@ import {
   Sliders,
   MoreVertical,
   Trash2,
+  Copy,
   Search,
   CheckCircle2,
   AlertTriangle,
@@ -26,6 +27,7 @@ interface PrinterTableProps {
   onPurge: (name: string) => Promise<void>;
   onConfigure: (printer: Printer, tab?: ConfigModalTab) => void;
   onDelete: (printer: Printer) => void;
+  onDuplicate: (printer: Printer) => void;
   onAddPrinter: () => void;
   onOpenServerSettings: () => void;
   onPrintTestPage: (name: string) => Promise<void>;
@@ -39,6 +41,7 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
   onPurge,
   onConfigure,
   onDelete,
+  onDuplicate,
   onAddPrinter,
   onOpenServerSettings,
   onPrintTestPage,
@@ -517,6 +520,22 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
                                 )}
 
                                 <div className="border-t border-slate-100 dark:border-slate-700 my-1" />
+
+                                {/* Duplicate Queue Option (classes can't be duplicated) */}
+                                {!printer.is_class && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setActiveKebab(null);
+                                      onDuplicate(printer);
+                                    }}
+                                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center space-x-2.5 transition cursor-pointer"
+                                  >
+                                    <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                                    <span>Duplicate Queue...</span>
+                                  </button>
+                                )}
 
                                 {/* Delete Queue Option */}
                                 <button
