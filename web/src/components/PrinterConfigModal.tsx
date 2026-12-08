@@ -202,7 +202,10 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
         uri: detailsURI.trim(),
         description: detailsDescription.trim(),
         location: detailsLocation.trim(),
-        shared: detailsShared,
+        // Send sharing only when the admin changed it. The value shown comes
+        // from the queue list, and if CUPS couldn't be asked it reads as "not
+        // shared"; sending it back unchanged would then switch sharing off.
+        ...(detailsShared !== (printer.is_shared || false) ? { shared: detailsShared } : {}),
       };
       await api.modifyPrinter(printer.name, params);
       setSuccessMessage('Queue details updated successfully!');

@@ -1288,3 +1288,130 @@ func TestModifyPrinterClearsAndPreservesFields(t *testing.T) {
 		t.Fatalf("expected only sharing to change, got %+v", p)
 	}
 }
+
+func TestDuplicatePrinter(t *testing.T) {
+	srv, _ := setupTestServer()
+	const source = "Office_LaserJet_Pro"
+
+	do := func(method, target, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		var rd io.Reader
+		if body != "" {
+			rd = strings.NewReader(body)
+		}
+		req := newTestReq(srv, method, target, rd)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(w, req)
+		return w
+	}
+	get := func(name string) cups.Printer {
+		t.Helper()
+		w := do("GET", "/api/v1/printers/"+name, "")
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d %s", name, w.Code, w.Body.String())
+		}
+		var p cups.Printer
+		_ = json.Unmarshal(w.Body.Bytes(), &p)
+		return p
+	}
+
+	before := get(source)
+
+	// 1. Duplicate with just a name
+	w := do("POST", "/api/v1/printers/"+source+"/duplicate", `{"new_name":"  Office_Copy "}`)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		Name     string   `json:"name"`
+		Warnings []string `json:"warnings"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil || resp.Name != "Office_Copy" || resp.Warnings == nil {
+		t.Fatalf("unexpected response: %s", w.Body.String())
+	}
+	cp := get("Office_Copy")
+	if cp.URI != before.URI || cp.Info != before.Info || cp.Location != before.Location || cp.IsShared != before.IsShared {
+		t.Errorf("copy does not match source: %+v", cp)
+	}
+	if cp.IsDefault {
+		t.Error("the copy must not become the default printer")
+	}
+	if after := get(source); after.URI != before.URI || after.Info != before.Info || !after.IsDefault || after.QueuedJobsCount != before.QueuedJobsCount {
+		t.Errorf("source changed: %+v", after)
+	}
+
+	// 2. Duplicate to a different address
+	w = do("POST", "/api/v1/printers/"+source+"/duplicate", `{"new_name":"Office_Floor3","uri":"ipp://192.168.1.60/ipp/print"}`)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201 with a new address, got %d: %s", w.Code, w.Body.String())
+	}
+	if p := get("Office_Floor3"); p.URI != "ipp://192.168.1.60/ipp/print" || p.Info != before.Info {
+		t.Errorf("copy with new address: %+v", p)
+	}
+	if p := get(source); p.URI != before.URI {
+		t.Errorf("source address changed: %+v", p)
+	}
+
+	// 2b. Duplicate with its own description (spaces and any language allowed)
+	w = do("POST", "/api/v1/printers/"+source+"/duplicate", `{"new_name":"Office_Reception","description":"  Reception printer 受付  "}`)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201 with a description, got %d: %s", w.Code, w.Body.String())
+	}
+	if p := get("Office_Reception"); p.Info != "Reception printer 受付" || p.URI != before.URI {
+		t.Errorf("copy with its own description: %+v", p)
+	}
+	if p := get(source); p.Info != before.Info {
+		t.Errorf("source description changed: %+v", p)
+	}
+
+	// 3. Refusals
+	for _, c := range []struct {
+		desc, target, body string
+		want               int
+	}{
+		{"name taken", source, `{"new_name":"Office_Copy"}`, http.StatusConflict},
+		{"name taken in another case", source, `{"new_name":"OFFICE_COPY"}`, http.StatusConflict},
+		{"case-only change of the source name", source, `{"new_name":"office_laserjet_pro"}`, http.StatusConflict},
+		{"missing source", "No_Such_Queue", `{"new_name":"Whatever"}`, http.StatusNotFound},
+		{"empty name", source, `{"new_name":""}`, http.StatusBadRequest},
+		{"flag as name", source, `{"new_name":"-x"}`, http.StatusBadRequest},
+		{"name with a space", source, `{"new_name":"Office Copy"}`, http.StatusBadRequest},
+		{"path traversal name", source, `{"new_name":"../evil"}`, http.StatusBadRequest},
+		{"bad address", source, `{"new_name":"Office_Bad","uri":"file:///etc/shadow"}`, http.StatusBadRequest},
+		{"bad body", source, `not json`, http.StatusBadRequest},
+		{"description with a line break", source, `{"new_name":"Office_Bad","description":"two\nlines"}`, http.StatusBadRequest},
+		{"description too long", source, `{"new_name":"Office_Bad","description":"` + strings.Repeat("x", 128) + `"}`, http.StatusBadRequest},
+	} {
+		if w := do("POST", "/api/v1/printers/"+c.target+"/duplicate", c.body); w.Code != c.want {
+			t.Errorf("%s: expected %d, got %d: %s", c.desc, c.want, w.Code, w.Body.String())
+		}
+	}
+	if w := do("GET", "/api/v1/printers/Office_Bad", ""); w.Code != http.StatusNotFound {
+		t.Error("a refused duplicate must not create a queue")
+	}
+
+	// 4. Needs the session token like every other change
+	req := httptest.NewRequest("POST", "/api/v1/printers/"+source+"/duplicate", strings.NewReader(`{"new_name":"No_Token"}`))
+	req.Host = "127.0.0.1:6310"
+	wNoTok := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(wNoTok, req)
+	if wNoTok.Code != http.StatusUnauthorized && wNoTok.Code != http.StatusForbidden {
+		t.Errorf("expected 401/403 without a token, got %d", wNoTok.Code)
+	}
+}
+
+func TestAddPrinterNameClashIgnoresCase(t *testing.T) {
+	srv, _ := setupTestServer()
+	body := `{"name":"office_laserjet_pro","description":"Clash","uri":"socket://192.168.1.50:9100"}`
+	req := newTestReq(srv, "POST", "/api/v1/printers", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409 for a name that differs only by case, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "Office_LaserJet_Pro") {
+		t.Errorf("the error should name the existing queue: %s", w.Body.String())
+	}
+}

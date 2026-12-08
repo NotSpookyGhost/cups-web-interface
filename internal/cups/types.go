@@ -210,6 +210,9 @@ type Adapter interface {
 	PurgeQueue(printerName string) error
 	DeletePrinter(name string) error
 	AddPrinter(params AddPrinterParams) error
+	// DuplicatePrinter creates a copy of a queue under a new name and returns
+	// warnings about settings that could not be copied exactly.
+	DuplicatePrinter(source string, params DuplicatePrinterParams) ([]string, error)
 	ModifyPrinter(name string, params ModifyPrinterParams) error
 	SetPrinterDriver(name string, modelOrPPD string) error
 	PrintTestPage(name string) (string, error)

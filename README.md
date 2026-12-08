@@ -72,6 +72,29 @@ The **Hardware Accessories** tab lists the queue's installable options, installe
 
 ---
 
+## Duplicating a Print Queue
+
+**Duplicate Queue...** in a queue's menu creates a second queue with the same settings under a new name. The original queue is only read, never changed. Use it to set up another printer of the same model, or to try a change on a copy first.
+
+CUPS can't rename a queue. To get the same result, duplicate the queue under the new name, check the copy, then delete the original.
+
+The dialog fills in the original's address. Leave it to make a second queue for the same printer, or change it to point the copy at a different printer. The driver and options still come from the original, so the other printer should be the same model.
+
+| Copied | Not copied |
+|---|---|
+| Address, driver (PPD) with all default options and accessory values, description, location, sharing | Print jobs and job history |
+| Paused state and its reason, accepting or rejecting jobs | Default-printer status (the original stays the default) |
+| Error policy, operation policy, banner pages, quotas, allowed or denied users | Class membership |
+| This app's notes about manually set accessories | A username or password saved in the address |
+
+- CUPS doesn't reveal a username or password saved in a queue's address, so the app can't copy one or tell that it is there. If the original has one, type the full address in the dialog.
+- The copy's driver file is compared with the original's, byte for byte. If they differ, the copy is removed and an error is shown. Every other setting CUPS reports is compared as well, and any that differ are listed so you can check them on the copy.
+- A queue name can't contain spaces, but the description can, and the description is what people see when they print. The dialog fills in the original's description; change it there so the two queues can be told apart. **Edit Details...** opens the copy's details after it is created.
+- CUPS ignores upper and lower case in queue names: `Office` and `office` are the same queue, so a name that differs only by case is refused.
+- Classes can't be duplicated.
+
+---
+
 ## CLI Options
 
 | Flag | Default | Description |
@@ -119,7 +142,7 @@ make test
 
 ## Architecture
 
-- **Backend (`cmd/cups-webui/main.go`, `internal/api/`, `internal/cups/`)**: Pure Go, standard library only, using `net/http` and the native CUPS command-line tools (`lpstat`, `lpadmin`, `lpoptions`, `cancel`, `cupsctl`, `cupsdisable`, `cupsenable`).
+- **Backend (`cmd/cups-webui/main.go`, `internal/api/`, `internal/cups/`)**: Pure Go, standard library only, using `net/http` and the native CUPS command-line tools (`lpstat`, `lpadmin`, `lpoptions`, `cancel`, `cupsctl`, `cupsdisable`, `cupsenable`, `cupsaccept`, `cupsreject`, `ipptool`).
 - **Frontend (`web/`)**: React 19 + TypeScript + Tailwind CSS v4 SPA, compiled directly into `internal/web/dist` and embedded into the Go binary with `go:embed`.
 - **Packaging**: Single executable (`./bin/cups-webui`) with zero runtime dependencies.
 
