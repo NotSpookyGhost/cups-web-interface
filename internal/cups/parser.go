@@ -2,9 +2,11 @@ package cups
 
 import (
 	"bufio"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // ParseCombinedStatus parses the combined output of `lpstat -p -d -v -a` and `lpstat -c`.
@@ -214,6 +216,11 @@ func ParseJobsOutput(output string, defaultState string) []Job {
 
 		sizeBytes, _ := strconv.ParseInt(sizeStr, 10, 64)
 
+		// lpstat takes the queue name from the job's printer URI without
+		// decoding it, so a non-ASCII name arrives percent-encoded
+		// ("%E3%81%93..." for "こんにちは").
+		jobTarget = decodeQueueNameFromURI(jobTarget)
+
 		// Parse printer name and numeric job ID from jobTarget, e.g. "Direct_Physical_Printer-49"
 		lastDash := strings.LastIndex(jobTarget, "-")
 		printerName := jobTarget
@@ -419,4 +426,24 @@ func unescapeIPPToolValue(v string) string {
 		b.WriteByte(v[i])
 	}
 	return b.String()
+}
+
+// decodeQueueNameFromURI undoes the percent-encoding of a queue name that was
+// taken from a URI. The text is returned unchanged if it has no escapes, if
+// they are malformed, or if decoding wouldn't give valid UTF-8 text without
+// control characters.
+func decodeQueueNameFromURI(s string) string {
+	if !strings.Contains(s, "%") {
+		return s
+	}
+	decoded, err := url.PathUnescape(s)
+	if err != nil || !utf8.ValidString(decoded) {
+		return s
+	}
+	for _, r := range decoded {
+		if r < 0x20 || r == 0x7f {
+			return s
+		}
+	}
+	return decoded
 }
