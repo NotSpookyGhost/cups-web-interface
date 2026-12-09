@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Printer as PrinterIcon,
   Star,
@@ -33,6 +34,14 @@ interface PrinterTableProps {
   onPrintTestPage: (name: string) => Promise<void>;
 }
 
+// Where the open "More options" menu sits in the window.
+interface MenuPlacement {
+  right: number;
+  top?: number;
+  bottom?: number;
+  maxHeight: number;
+}
+
 export const PrinterTable: React.FC<PrinterTableProps> = ({
   printers,
   onPause,
@@ -49,17 +58,27 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeKebab, setActiveKebab] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  // menuRef wraps the open row's "More options" button; popoverRef is the menu itself,
+  // which is rendered on document.body so the table's scroll box can't cut it off.
   const menuRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [menuPlacement, setMenuPlacement] = useState<MenuPlacement | null>(null);
+
+  // Puts keyboard focus back on the open menu's "More options" button.
+  const focusMenuButton = () => menuRef.current?.querySelector('button')?.focus();
 
   // Close kebab menu when clicking outside or pressing Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setActiveKebab(null);
+      const target = event.target as Node;
+      if (menuRef.current?.contains(target) || popoverRef.current?.contains(target)) {
+        return;
       }
+      setActiveKebab(null);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        focusMenuButton();
         setActiveKebab(null);
       }
     };
@@ -70,6 +89,66 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
+
+  // Place the open menu next to its button: below it when there is room, otherwise above.
+  // The menu doesn't follow the page, so it closes when anything scrolls or the window resizes.
+  useLayoutEffect(() => {
+    if (!activeKebab) {
+      setMenuPlacement(null);
+      return;
+    }
+    const anchor = menuRef.current;
+    const menu = popoverRef.current;
+    if (!anchor || !menu) return;
+
+    const gap = 8; // space between the button and the menu
+    const margin = 8; // space kept between the menu and the window edge
+    const rect = anchor.getBoundingClientRect();
+    const viewportHeight = window.innerHeight;
+    const viewportWidth = document.documentElement.clientWidth;
+    const fullHeight = menu.scrollHeight + (menu.offsetHeight - menu.clientHeight);
+    const roomBelow = viewportHeight - rect.bottom - gap - margin;
+    const roomAbove = rect.top - gap - margin;
+    const openUp = fullHeight > roomBelow && roomAbove > roomBelow;
+
+    setMenuPlacement({
+      right: Math.max(margin, viewportWidth - rect.right),
+      top: openUp ? undefined : rect.bottom + gap,
+      bottom: openUp ? viewportHeight - rect.top + gap : undefined,
+      maxHeight: Math.max(openUp ? roomAbove : roomBelow, 0),
+    });
+
+    const closeMenu = (event: Event) => {
+      // Scrolling inside the menu itself must not close it.
+      if (event.target instanceof Node && popoverRef.current?.contains(event.target)) return;
+      setActiveKebab(null);
+    };
+    window.addEventListener('scroll', closeMenu, true);
+    window.addEventListener('resize', closeMenu);
+    return () => {
+      window.removeEventListener('scroll', closeMenu, true);
+      window.removeEventListener('resize', closeMenu);
+    };
+  }, [activeKebab]);
+
+  // The menu is the last thing on the page, not next to its button, so the Tab key alone
+  // wouldn't reach it. Once the menu is in place, focus moves to its first item.
+  useEffect(() => {
+    if (!menuPlacement) return;
+    const menu = popoverRef.current;
+    if (menu && !menu.contains(document.activeElement)) {
+      menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    }
+  }, [menuPlacement]);
+
+  // Tab closes the menu and carries on from the "More options" button, as it would if the
+  // menu sat next to it.
+  const handleMenuKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Tab') {
+      focusMenuButton();
+      setActiveKebab(null);
+    }
+  };
 
   const filteredPrinters = printers
     .filter((p) => {
@@ -419,12 +498,26 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
                               <MoreVertical className="w-4 h-4" aria-hidden="true" />
                             </button>
 
-                            {/* Dropdown Popover */}
-                            {isMenuOpen && (
+                            {/* Dropdown Popover: rendered on document.body with a fixed position,
+                                because the table's scroll box would cut it off. It stays hidden
+                                for the first render, until its position has been worked out. */}
+                            {isMenuOpen && createPortal(
                               <div
+                                ref={popoverRef}
                                 role="menu"
                                 aria-label={`Actions for ${printer.name}`}
-                                className="origin-top-right absolute right-0 mt-2 w-52 rounded-2xl shadow-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 py-1.5 z-40 animate-in fade-in zoom-in-95 duration-100"
+                                onKeyDown={handleMenuKeyDown}
+                                style={
+                                  menuPlacement
+                                    ? {
+                                        top: menuPlacement.top,
+                                        bottom: menuPlacement.bottom,
+                                        right: menuPlacement.right,
+                                        maxHeight: menuPlacement.maxHeight,
+                                      }
+                                    : { top: 0, right: 0, visibility: 'hidden' }
+                                }
+                                className="fixed w-52 overflow-y-auto text-left rounded-2xl shadow-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 py-1.5 z-40"
                               >
                                 <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-700 mb-1">
                                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
@@ -550,7 +643,8 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
                                   <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                                   <span>Delete Queue...</span>
                                 </button>
-                              </div>
+                              </div>,
+                              document.body
                             )}
                           </div>
                         </div>
