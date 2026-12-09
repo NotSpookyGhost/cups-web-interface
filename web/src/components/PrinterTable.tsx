@@ -141,13 +141,39 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
     }
   }, [menuPlacement]);
 
-  // Tab closes the menu and carries on from the "More options" button, as it would if the
-  // menu sat next to it.
-  const handleMenuKeyDown = (event: React.KeyboardEvent) => {
+  // Keys inside the open menu. The arrow keys, Home and End move between the items. Tab
+  // closes the menu and carries on from the "More options" button, as it would if the menu
+  // sat next to it.
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Tab') {
       focusMenuButton();
       setActiveKebab(null);
+      return;
     }
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')
+    );
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLElement);
+    let next: number;
+    switch (event.key) {
+      case 'ArrowDown':
+        next = (current + 1) % items.length;
+        break;
+      case 'ArrowUp':
+        next = current <= 0 ? items.length - 1 : current - 1;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = items.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault(); // otherwise the arrow keys would also scroll the page
+    items[next].focus();
   };
 
   const filteredPrinters = printers
