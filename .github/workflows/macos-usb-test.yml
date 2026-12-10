@@ -1,0 +1,19 @@
+name: macOS USB test installer
+on:
+  push:
+    branches: [macos-restart-fix]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: bash packaging/macos/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: CUPS-Web-UI-USB-Test
+          path: dist/*.pkg
+          if-no-files-found: error
