@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>CUPS Web UI app icon</title>
+  <rect x="72" y="80" width="880" height="880" rx="194" fill="#0b5535"/>
+  <rect x="72" y="64" width="880" height="880" rx="194" fill="#16834d"/>
+  <path fill="#fff" d="M344 234h336a26 26 0 0 1 26 26v130H318V260a26 26 0 0 1 26-26Z"/>
+  <path fill="#fff" fill-rule="evenodd" d="M278 373h468a57 57 0 0 1 57 57v172a55 55 0 0 1-55 55H276a55 55 0 0 1-55-55V430a57 57 0 0 1 57-57Zm42 166h384v118H320V539Zm384-89a22 22 0 1 0 0 44 22 22 0 0 0 0-44Z"/>
+  <path fill="#fff" fill-rule="evenodd" d="M350 577h324v170a26 26 0 0 1-26 26H376a26 26 0 0 1-26-26V577Zm63 64a15 15 0 0 0 0 30h198a15 15 0 0 0 0-30H413Zm0 53a15 15 0 0 0 0 30h149a15 15 0 0 0 0-30H413Z"/>
+</svg>

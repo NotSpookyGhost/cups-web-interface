@@ -18,7 +18,7 @@ for arch in arm64 amd64; do
 done
 /usr/bin/lipo -create "$stage/server-arm64" "$stage/server-amd64" -output "$binary"
 chmod 0755 "$binary"
-cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$app/Contents/Resources/"
+cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$here/AppIcon.icns" "$app/Contents/Resources/"
 cp "$here/Info.plist" "$app/Contents/"
 /usr/bin/plutil -lint "$app/Contents/Info.plist"
 for arch in arm64 x86_64; do
@@ -28,12 +28,12 @@ done
 /usr/bin/lipo -create "$stage/launcher-arm64" "$stage/launcher-x86_64" \
   -output "$app/Contents/MacOS/CUPSWebUILauncher"
 /usr/bin/codesign --force --sign - "$app"
-pkg="$out/CUPS-Web-UI-1.0.4-Native-Window-Test-Unsigned.pkg"
+pkg="$out/CUPS-Web-UI-1.0.5-Green-Icon-Test-Unsigned.pkg"
 # One interactive launch, never a login agent or elevated server.
 mkdir -p "$stage/scripts"
 cp "$here/postinstall" "$stage/scripts/"
 chmod 0755 "$stage/scripts/postinstall"
 /usr/bin/pkgbuild --root "$stage/payload" --scripts "$stage/scripts" --install-location /Applications \
-  --identifier app.bytedev.cups-webui.field-test --version 1.0.4 "$pkg"
+  --identifier app.bytedev.cups-webui.field-test --version 1.0.5 "$pkg"
 /usr/sbin/pkgutil --payload-files "$pkg"
 printf '\nBuilt: %s\n' "$pkg"
