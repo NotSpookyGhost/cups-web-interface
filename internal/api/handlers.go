@@ -609,6 +609,10 @@ func (s *Server) handleGetSystemLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetLaunchAgent(w http.ResponseWriter, r *http.Request) {
+	if s.launchAgentDisabled {
+		writeJSON(w, http.StatusOK, cups.LaunchAgentStatus{StatusDetail: "This desktop app runs only when open."})
+		return
+	}
 	status, err := s.adapter.GetLaunchAgentStatus()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -618,6 +622,10 @@ func (s *Server) handleGetLaunchAgent(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleManageLaunchAgent(w http.ResponseWriter, r *http.Request) {
+	if s.launchAgentDisabled {
+		writeError(w, http.StatusForbidden, "Auto-start is not available in the on-demand desktop app")
+		return
+	}
 	var body struct {
 		Action string `json:"action"` // "install" or "uninstall"
 	}

@@ -11,11 +11,12 @@ import (
 
 // Server handles HTTP requests for CUPS webui.
 type Server struct {
-	adapter  cups.Adapter
-	mux      *http.ServeMux
-	staticFS fs.FS
-	events   *EventBroadcaster
-	token    string
+	adapter             cups.Adapter
+	mux                 *http.ServeMux
+	staticFS            fs.FS
+	events              *EventBroadcaster
+	token               string
+	launchAgentDisabled bool
 
 	// peerIsSameUser reports whether a request's connection is owned by the
 	// user running the server. Replaced in tests.
@@ -42,6 +43,11 @@ func NewServer(adapter cups.Adapter, staticFS fs.FS, sessionToken ...string) *Se
 	}
 	s.registerRoutes()
 	return s
+}
+
+// DisableLaunchAgent is called before serving an on-demand desktop session.
+func (s *Server) DisableLaunchAgent() {
+	s.launchAgentDisabled = true
 }
 
 // Handler returns the HTTP handler with security middleware applied.

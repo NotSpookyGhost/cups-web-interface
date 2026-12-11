@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import type {
   Printer,
-  PrinterOptionsResponse,
   ArchAuditResult,
   DriverInfo,
   PPDValidationResult,
@@ -29,7 +28,7 @@ import { useModalDialog } from '../utils/useModalDialog';
 import { AccessoriesPanel } from './AccessoriesPanel';
 import { installedCount } from '../utils/accessories';
 
-export type ConfigModalTab = 'preferences' | 'accessories' | 'audit' | 'details' | 'driver';
+export type ConfigModalTab = 'accessories' | 'audit' | 'details' | 'driver';
 
 interface PrinterConfigModalProps {
   printer: Printer | null;
@@ -41,7 +40,7 @@ interface PrinterConfigModalProps {
 
 export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
   printer,
-  initialTab = 'preferences',
+  initialTab = 'details',
   isOpen,
   onClose,
   onSaveSuccess,
@@ -49,12 +48,10 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
   const [activeTab, setActiveTab] = useState<ConfigModalTab>(initialTab);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [options, setOptions] = useState<PrinterOptionsResponse | null>(null);
   const [audit, setAudit] = useState<ArchAuditResult | null>(null);
   const [accessoryReport, setAccessoryReport] = useState<AccessoryReport | null>(null);
   // Bumped after a driver swap so the accessories tab remounts with the new PPD's options.
   const [accessoryPanelVersion, setAccessoryPanelVersion] = useState(0);
-  const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -97,10 +94,6 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
     setDetailsShared(printer.is_shared || false);
 
     Promise.all([
-      api.getPrinterOptions(printer.name).catch((err) => {
-        console.error('Failed to load printer options:', err);
-        return null;
-      }),
       api.getPrinterAudit(printer.name).catch((err) => {
         console.error('Failed to load printer audit:', err);
         return null;
@@ -110,11 +103,8 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
         return null;
       }),
     ])
-      .then(([optsData, auditData, accessoryData]) => {
+      .then(([auditData, accessoryData]) => {
         setAccessoryReport(accessoryData);
-        if (optsData) {
-          applyOptions(optsData);
-        }
         if (auditData) {
           setAudit(auditData);
         }
@@ -126,18 +116,6 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
         setLoading(false);
       });
   }, [isOpen, printer]);
-
-  function applyOptions(optsData: PrinterOptionsResponse) {
-    setOptions(optsData);
-    const initialValues: Record<string, string> = {};
-    optsData.general.forEach((opt) => {
-      initialValues[opt.key] = opt.current_value || opt.default_value;
-    });
-    optsData.accessories.forEach((opt) => {
-      initialValues[opt.key] = opt.current_value || opt.default_value;
-    });
-    setFormValues(initialValues);
-  }
 
   // Lazy load drivers when driver tab is selected
   useEffect(() => {
@@ -159,36 +137,6 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
   };
 
   if (!isOpen || !printer) return null;
-
-  const handleValueChange = (key: string, val: string) => {
-    setFormValues((prev) => ({ ...prev, [key]: val }));
-    setSuccessMessage(null);
-  };
-
-  // Save Options (Preferences or Accessories)
-  const handleSaveOptions = async () => {
-    if (!printer) return;
-    setSaving(true);
-    setError(null);
-    setSuccessMessage(null);
-
-    try {
-      // Only general options: installable options are hardware settings saved
-      // (with a warning and provenance) in the Hardware Accessories tab.
-      const generalValues: Record<string, string> = {};
-      options?.general.forEach((opt) => {
-        if (formValues[opt.key] !== undefined) generalValues[opt.key] = formValues[opt.key];
-      });
-      await api.setPrinterOptions(printer.name, generalValues);
-      setSuccessMessage('Printer options saved successfully!');
-      if (onSaveSuccess) onSaveSuccess();
-      setTimeout(() => setSuccessMessage(null), 3500);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save options');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   // Save Queue Details
   const handleSaveDetails = async () => {
@@ -255,15 +203,12 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
       }
       await api.setPrinterDriver(printer.name, targetDriver);
       setSuccessMessage(`Driver updated to "${targetDriver}"!`);
-      // The new PPD changes the audit, the default options and the
-      // accessories (manual values were re-applied by the server): reload all.
-      const [updatedAudit, updatedOptions, updatedAccessories] = await Promise.all([
+      // A driver swap changes audit and accessory data, so refresh both.
+      const [updatedAudit, updatedAccessories] = await Promise.all([
         api.getPrinterAudit(printer.name),
-        api.getPrinterOptions(printer.name).catch(() => null),
         api.getAccessories(printer.name).catch(() => null),
       ]);
       setAudit(updatedAudit);
-      if (updatedOptions) applyOptions(updatedOptions);
       setAccessoryReport(updatedAccessories);
       setAccessoryPanelVersion((v) => v + 1);
       if (onSaveSuccess) onSaveSuccess();
@@ -322,23 +267,6 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
           aria-label="Queue configuration sections"
           className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/50 px-6 pt-2 shrink-0"
         >
-          <button
-            type="button"
-            role="tab"
-            id="config-tab-preferences"
-            aria-selected={activeTab === 'preferences'}
-            aria-controls="config-tabpanel-preferences"
-            onClick={() => setActiveTab('preferences')}
-            className={`flex items-center space-x-2 py-2.5 px-3 text-xs font-semibold border-b-2 transition -mb-px shrink-0 cursor-pointer ${
-              activeTab === 'preferences'
-                ? 'border-blue-600 text-slate-900 dark:text-white dark:border-blue-400 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            <Sliders className={`w-3.5 h-3.5 ${activeTab === 'preferences' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} aria-hidden="true" />
-            <span>Default Options</span>
-          </button>
-
           <button
             type="button"
             role="tab"
@@ -451,51 +379,6 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
             <div className="flex flex-col items-center justify-center py-12 text-slate-500 dark:text-slate-400 space-y-2">
               <Loader2 className="w-6 h-6 animate-spin text-blue-600" aria-hidden="true" />
               <p className="text-xs">Inspecting PPD driver and hardware options...</p>
-            </div>
-          ) : activeTab === 'preferences' ? (
-            /* Tab 1: Default Options */
-            <div className="space-y-5">
-              {options?.general && options.general.length > 0 ? (
-                options.general.map((opt) => {
-                  const currentValue = formValues[opt.key] || opt.default_value;
-                  const selectId = `pref-opt-${opt.key}`;
-                  return (
-                    <div
-                      key={opt.key}
-                      className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850/60 shadow-2xs space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <label
-                          htmlFor={selectId}
-                          className="text-xs font-semibold text-slate-800 dark:text-slate-200"
-                        >
-                          {opt.display_name}
-                        </label>
-                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                          {opt.key}
-                        </span>
-                      </div>
-
-                      <select
-                        id={selectId}
-                        value={currentValue}
-                        onChange={(e) => handleValueChange(opt.key, e.target.value)}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        {opt.choices.map((choice) => (
-                          <option key={choice.name} value={choice.name}>
-                            {choice.label} {choice.name === opt.default_value ? '(Factory Default)' : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="text-center py-10 text-slate-500 dark:text-slate-400 text-xs">
-                  No configurable PPD default options found for this print queue.
-                </div>
-              )}
             </div>
           ) : activeTab === 'accessories' ? (
             /* Tab 2: Hardware Accessories (installable options) */
@@ -941,17 +824,6 @@ export const PrinterConfigModal: React.FC<PrinterConfigModalProps> = ({
               >
                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Layers className="w-3.5 h-3.5" />}
                 <span>Apply Driver Swap</span>
-              </button>
-            )}
-            {activeTab === 'preferences' && (
-              <button
-                type="button"
-                onClick={handleSaveOptions}
-                disabled={saving || loading}
-                className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition shadow-xs cursor-pointer"
-              >
-                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                <span>Save Default Options</span>
               </button>
             )}
           </div>

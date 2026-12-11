@@ -13,7 +13,19 @@ Designed specifically to address UX barriers in macOS and UNIX environments:
 
 ---
 
-## Quick Start
+## macOS on-demand app (this fork)
+
+The 1.0.4 test installer puts **CUPS Web UI** in Applications on macOS 14 or later (Intel and Apple Silicon). When opened from the graphical Installer, it tries to open the app once as the signed-in user. If it does not open, use Finder → Applications → CUPS Web UI. The app never needs to open at login.
+
+1. Open the app. Its print dashboard opens in a Mac window, not a browser tab.
+2. Use **More options → Default Options** to edit the queue in the tabbed settings page, then save.
+3. Click the red close button or choose **Quit CUPS Web UI**. Closing the window quits the app and stops its local server. Printing and saved defaults remain with macOS CUPS.
+
+This build does not install a LaunchAgent, login item, or persistent service. Previously installed upstream LaunchAgents are not removed automatically. The normal Terminal workflow below still supports the upstream service if you explicitly opt in.
+
+The test installer is unsigned and not notarized. For the pre-window build that passed a Mac restart test, [download the exact 1.0.2 package](./CUPS-Web-UI-1.0.2-Restart-Test-Unsigned.pkg). See the [macOS test and build notes](packaging/macos/README.md).
+
+## Upstream command-line quick start (optional)
 
 A pre-compiled universal binary for macOS (supporting both Apple Silicon and Intel) is included directly in [`bin/cups-webui`](./bin/cups-webui), so you can run the app immediately without installing Go or Node.js.
 
@@ -26,7 +38,7 @@ The interface will be available at `http://127.0.0.1:6310`. Once the server is r
 
 This runs until you close the Terminal window. To keep it running and start it at every login, see step 2.
 
-### 2. Start Automatically at Login (Recommended)
+### 2. Start Automatically at Login (Optional; not needed for the installer)
 Running the install command is all you need. It sets up cups-webui as a background service (a macOS LaunchAgent) that starts every time you log in and restarts if it stops. You don't need to enable anything else in the web interface.
 ```bash
 # Install the service: it starts now and at every login

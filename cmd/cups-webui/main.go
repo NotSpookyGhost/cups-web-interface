@@ -12,6 +12,7 @@ import (
 	"github.com/PaperCutSoftware/cups-web-interface/internal/macos"
 	"github.com/PaperCutSoftware/cups-web-interface/internal/peercred"
 	"github.com/PaperCutSoftware/cups-web-interface/internal/web"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -81,7 +82,14 @@ func runServer() {
 	host := flag.String("host", "127.0.0.1", "Host interface to bind to (strictly loopback for security)")
 	mockMode := flag.Bool("mock", false, "Run with mock CUPS data (useful for dev and testing)")
 	autoOpen := flag.Bool("open", false, "Open browser automatically on start")
+	desktop := flag.Bool("desktop-session", false, "Private stdio handshake for the native app")
 	flag.Parse()
+	if *desktop {
+		if *autoOpen || *host != "127.0.0.1" || os.Geteuid() == 0 {
+			log.Fatal("Desktop mode requires an unprivileged user, IPv4 loopback and no browser launch")
+		}
+		*port = 0 // A fresh local listener per window; never attach to an older service.
+	}
 
 	if os.Getenv("CUPS_WEBUI_MOCK") == "true" || os.Getenv("CUPS_WEBUI_MOCK") == "1" {
 		*mockMode = true
@@ -98,9 +106,17 @@ func runServer() {
 		adapter = cli
 	}
 
-	token := getOrGenerateSessionToken()
+	var token string
+	if *desktop {
+		token = generateSessionToken()
+	} else {
+		token = getOrGenerateSessionToken()
+	}
 	serverFS := web.GetFS()
 	srv := api.NewServer(adapter, serverFS, token)
+	if *desktop {
+		srv.DisableLaunchAgent()
+	}
 
 	addr := fmt.Sprintf("%s:%d", *host, *port)
 	httpServer := &http.Server{
@@ -114,7 +130,7 @@ func runServer() {
 
 	// Browser sign-in without the session URL relies on identifying which user
 	// owns each connection. If that cannot be verified, it stays disabled.
-	if err := peercred.SelfTest(); err != nil {
+	if err := peercred.SelfTest(); !*desktop && err != nil {
 		log.Printf("[WARN] Cannot verify connection ownership (%v). Opening the address directly will not sign in; use the Session URL or 'cups-webui open'.", err)
 	}
 
@@ -124,30 +140,33 @@ func runServer() {
 		log.Fatalf("[ERROR] Failed to bind to %s: %v", addr, err)
 	}
 
-	targetURL := fmt.Sprintf("http://%s", addr)
+	targetURL := "http://" + listener.Addr().String()
 	browserURL := fmt.Sprintf("%s/?token=%s", targetURL, token)
 
-	// Save session info for 'cups-webui open' command
-	saveSessionInfo(*host, *port, targetURL, token)
+	if !*desktop {
+		// Save session info for 'cups-webui open' command
+		saveSessionInfo(*host, *port, targetURL, token)
 
-	fmt.Println()
-	fmt.Println("==================================================")
-	fmt.Printf("  🖨️  CUPS webui v0.1.0\n")
-	fmt.Printf("  Serving at:    %s\n", targetURL)
-	fmt.Printf("  Session URL:   %s\n", browserURL)
-	if *mockMode {
-		fmt.Printf("  Mode:          MOCK (Simulated CUPS data)\n")
-	} else {
-		fmt.Printf("  Mode:          LIVE CUPS (Connected to local cupsd)\n")
-	}
-	fmt.Println("==================================================")
-	fmt.Println()
+		fmt.Println()
+		fmt.Println("==================================================")
+		fmt.Printf("  🖨️  CUPS webui v0.1.0\n")
+		fmt.Printf("  Serving at:    %s\n", targetURL)
+		fmt.Printf("  Session URL:   %s\n", browserURL)
+		if *mockMode {
+			fmt.Printf("  Mode:          MOCK (Simulated CUPS data)\n")
+		} else {
+			fmt.Printf("  Mode:          LIVE CUPS (Connected to local cupsd)\n")
+		}
+		fmt.Println("==================================================")
+		fmt.Println()
 
-	if *autoOpen {
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			openBrowser(browserURL)
-		}()
+		if *autoOpen {
+			go func() {
+				time.Sleep(300 * time.Millisecond)
+				openBrowser(browserURL)
+			}()
+		}
+
 	}
 
 	// Graceful shutdown channel
@@ -160,9 +179,26 @@ func runServer() {
 		}
 	}()
 
+	if *desktop {
+		// When the launcher quits, crashes or is force-quit, its socket closes.
+		// Never print the token to logs or write it to the shared session file.
+		if _, err := fmt.Fprintln(os.Stdout, browserURL); err != nil {
+			_ = httpServer.Close()
+			return
+		}
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			select {
+			case stopChan <- syscall.SIGTERM:
+			default:
+			}
+		}()
+	}
 	<-stopChan
 	log.Println("[INFO] Shutting down CUPS webui server...")
-	clearSessionInfo()
+	if !*desktop {
+		clearSessionInfo()
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

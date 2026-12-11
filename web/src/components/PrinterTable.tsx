@@ -26,6 +26,7 @@ interface PrinterTableProps {
   onResume: (name: string) => Promise<void>;
   onSetDefault: (name: string) => Promise<void>;
   onPurge: (name: string) => Promise<void>;
+  onDefaultOptions: (printer: Printer) => void;
   onConfigure: (printer: Printer, tab?: ConfigModalTab) => void;
   onDelete: (printer: Printer) => void;
   onDuplicate: (printer: Printer) => void;
@@ -48,6 +49,7 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
   onResume,
   onSetDefault,
   onPurge,
+  onDefaultOptions,
   onConfigure,
   onDelete,
   onDuplicate,
@@ -516,6 +518,7 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
                               type="button"
                               onClick={() => setActiveKebab(isMenuOpen ? null : printer.name)}
                               className="p-2 rounded-md text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                              id={`queue-actions-${encodeURIComponent(printer.name)}`}
                               title="More options"
                               aria-label={`More options for ${printer.name}`}
                               aria-haspopup="menu"
@@ -571,7 +574,7 @@ export const PrinterTable: React.FC<PrinterTableProps> = ({
                                   role="menuitem"
                                   onClick={() => {
                                     setActiveKebab(null);
-                                    onConfigure(printer, 'preferences');
+                                    onDefaultOptions(printer);
                                   }}
                                   className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center space-x-2.5 transition cursor-pointer"
                                 >

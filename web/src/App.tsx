@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from './api/client';
 import type { Printer, Job, SystemStatus } from './types/cups';
 import { Navbar } from './components/Navbar';
 import { PrinterTable } from './components/PrinterTable';
 import { JobQueueTable } from './components/JobQueueTable';
 import { StuckJobsBanner } from './components/StuckJobsBanner';
+import { QueueDefaultsPage } from './components/QueueDefaultsPage';
 import { PrinterConfigModal, type ConfigModalTab } from './components/PrinterConfigModal';
 import { DeletePrinterModal } from './components/DeletePrinterModal';
 import { DuplicatePrinterModal } from './components/DuplicatePrinterModal';
@@ -30,9 +31,25 @@ export function App() {
   // Top-level navigation tab: 'printers' | 'jobs' | 'logs'
   const [activeTab, setActiveTab] = useState<'printers' | 'jobs' | 'logs'>('printers');
 
+  const [defaultsPrinter, setDefaultsPrinter] = useState<Printer | null>(null);
+  const queueScroll = useRef(0);
+  const openDefaults = (printer: Printer) => {
+    queueScroll.current = window.scrollY;
+    setActiveTab('printers');
+    setDefaultsPrinter(printer);
+  };
+  const closeDefaults = (printer: Printer) => {
+    setDefaultsPrinter(null);
+    requestAnimationFrame(() => {
+      window.scrollTo(0, queueScroll.current);
+      (document.getElementById(`queue-actions-${encodeURIComponent(printer.name)}`)
+        ?? document.getElementById('tab-printers'))?.focus({ preventScroll: true });
+    });
+  };
+
   // Modal states for PPD configuration & Rosetta 2 audit
   const [configModalPrinter, setConfigModalPrinter] = useState<Printer | null>(null);
-  const [configModalTab, setConfigModalTab] = useState<ConfigModalTab>('preferences');
+  const [configModalTab, setConfigModalTab] = useState<ConfigModalTab>('details');
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isFleetAuditOpen, setIsFleetAuditOpen] = useState(false);
 
@@ -255,7 +272,7 @@ export function App() {
         onRefresh={() => fetchData(false)}
         darkMode={darkMode}
         onToggleDarkMode={toggleDarkMode}
-        onOpenFleetAudit={() => setIsFleetAuditOpen(true)}
+        onOpenFleetAudit={defaultsPrinter ? undefined : () => setIsFleetAuditOpen(true)}
         rosettaRiskCount={rosettaRiskCount}
       />
 
@@ -285,6 +302,19 @@ export function App() {
       </div>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {defaultsPrinter && (
+          <QueueDefaultsPage
+            key={defaultsPrinter.name}
+            printer={defaultsPrinter}
+            onCancel={() => closeDefaults(defaultsPrinter)}
+            onSaved={() => {
+              closeDefaults(defaultsPrinter);
+              showToast(`Defaults saved for "${defaultsPrinter.name}"`);
+              void fetchData(false);
+            }}
+          />
+        )}
+        <div hidden={!!defaultsPrinter} className="space-y-8">
         {/* Error Banner */}
         {error && (
           <div
@@ -472,9 +502,10 @@ export function App() {
                 onResume={handleResumePrinter}
                 onSetDefault={handleSetDefaultPrinter}
                 onPurge={handlePurgePrinter}
+                onDefaultOptions={openDefaults}
                 onConfigure={(p, tab) => {
                   setConfigModalPrinter(p);
-                  setConfigModalTab(tab || 'preferences');
+                  setConfigModalTab(tab || 'details');
                   setIsConfigModalOpen(true);
                 }}
                 onDelete={(p) => {
@@ -529,9 +560,7 @@ export function App() {
             fetchData(false);
           }}
           onConfigureCreated={(printer) => {
-            setConfigModalPrinter(printer);
-            setConfigModalTab('preferences');
-            setIsConfigModalOpen(true);
+            openDefaults(printer);
             fetchData(false);
           }}
         />
@@ -584,6 +613,7 @@ export function App() {
             setIsConfigModalOpen(true);
           }}
         />
+        </div>
       </main>
 
       {/* Footer */}
