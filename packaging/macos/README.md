@@ -17,7 +17,7 @@ Run `bash packaging/macos/build.sh` on a Mac with the Xcode Command Line Tools, 
 
 ## Known-good historical installer
 
-The [1.0.2 unsigned installer](../../CUPS-Web-UI-1.0.2-Restart-Test-Unsigned.pkg) passed a Mac restart test and was kept byte for byte. SHA-256:
+The [1.0.2 unsigned installer](https://github.com/NotSpookyGhost/cups-web-interface/releases/tag/v1.0.2) passed a Mac restart test and was kept byte for byte. SHA-256:
 
 ```
 53731845635067bf2715b9dbfe7880f36d100b60458922604c977eda666f2056

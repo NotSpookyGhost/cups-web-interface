@@ -23,7 +23,7 @@ The 1.0.4 test installer puts **CUPS Web UI** in Applications on macOS 14 or lat
 
 This build does not install a LaunchAgent, login item, or persistent service. Previously installed upstream LaunchAgents are not removed automatically. The normal Terminal workflow below still supports the upstream service if you explicitly opt in.
 
-The test installer is unsigned and not notarized. For the pre-window build that passed a Mac restart test, [download the exact 1.0.2 package](./CUPS-Web-UI-1.0.2-Restart-Test-Unsigned.pkg). See the [macOS test and build notes](packaging/macos/README.md).
+The test installer is unsigned and not notarized. For the pre-window build that passed a Mac restart test, [download the exact 1.0.2 package](https://github.com/NotSpookyGhost/cups-web-interface/releases/tag/v1.0.2). See the [macOS test and build notes](packaging/macos/README.md).
 
 ## Upstream command-line quick start (optional)
 
