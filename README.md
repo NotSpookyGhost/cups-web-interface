@@ -6,6 +6,7 @@ This fork adds an on-demand macOS app for managing CUPS print queues. Install it
 
 | Version | What changed | Installer |
 | --- | --- | --- |
+| **1.0.7** | Replaces the solid printer glyph with a white outline and keeps the reference green. App behavior is unchanged. | Test build. See the [macOS build and test notes](./packaging/macos/README.md). |
 | **1.0.6** | Matches the app icon’s green to the reference (`#157D26`). The white printer and app behavior are unchanged. | Test build. See the [macOS build and test notes](./packaging/macos/README.md). |
 | **1.0.5** | Gives the macOS app a green icon with a white printer for Finder and the Dock. App behavior is unchanged from 1.0.4. | Test build. See the [macOS build and test notes](./packaging/macos/README.md). |
 | **1.0.4** | Opens in its own Mac window instead of a browser tab. The graphical installer tries to open the app once as the signed-in user. Closing the last window or choosing Quit stops the app and its local web server, not macOS printing. The app uses a private local session and does not install or enable a login service. | Test build, not published as a GitHub release. See the [macOS build and test notes](./packaging/macos/README.md). |

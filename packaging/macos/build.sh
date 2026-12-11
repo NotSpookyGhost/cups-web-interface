@@ -28,12 +28,12 @@ done
 /usr/bin/lipo -create "$stage/launcher-arm64" "$stage/launcher-x86_64" \
   -output "$app/Contents/MacOS/CUPSWebUILauncher"
 /usr/bin/codesign --force --sign - "$app"
-pkg="$out/CUPS-Web-UI-1.0.6-Green-Icon-Test-Unsigned.pkg"
+pkg="$out/CUPS-Web-UI-1.0.7-Printer-Outline-Test-Unsigned.pkg"
 # One interactive launch, never a login agent or elevated server.
 mkdir -p "$stage/scripts"
 cp "$here/postinstall" "$stage/scripts/"
 chmod 0755 "$stage/scripts/postinstall"
 /usr/bin/pkgbuild --root "$stage/payload" --scripts "$stage/scripts" --install-location /Applications \
-  --identifier app.bytedev.cups-webui.field-test --version 1.0.6 "$pkg"
+  --identifier app.bytedev.cups-webui.field-test --version 1.0.7 "$pkg"
 /usr/sbin/pkgutil --payload-files "$pkg"
 printf '\nBuilt: %s\n' "$pkg"
