@@ -1,5 +1,28 @@
 # CUPS webui
 
+## What this fork changes
+
+This fork adds an on-demand macOS app for managing CUPS print queues. Install it from a USB drive or local copy, change your defaults, then close it. No Terminal commands or login auto-start are required for the packaged app.
+
+| Version | What changed | Installer |
+| --- | --- | --- |
+| **1.0.4** | Opens in its own Mac window instead of a browser tab. The graphical installer tries to open the app once as the signed-in user. Closing the last window or choosing Quit stops the app and its local web server, not macOS printing. The app uses a private local session and does not install or enable a login service. | Test build, not published as a GitHub release. See the [macOS build and test notes](./packaging/macos/README.md). |
+| **1.0.3** | Replaces the long Default Options list with a dedicated **Queue Defaults** page: Quick Setup, Paper & Trays, Quality, Finishing, and Advanced. It uses driver-provided dropdowns and switches and includes option search. Save writes changed options and checks the result before returning to the queue list; Cancel returns without saving. Hardware accessories remain separate. Includes the restart fix. | [Download 1.0.3 from release Assets](https://github.com/NotSpookyGhost/cups-web-interface/releases/tag/v1.0.3) |
+| **1.0.2** | Adds an on-demand Mac installer and fixes the app blocking restart or shutdown. This older build opens the interface in your browser. | [Download 1.0.2 from release Assets](https://github.com/NotSpookyGhost/cups-web-interface/releases/tag/v1.0.2) |
+
+### Using the macOS app
+
+1. Open the `.pkg` to install **CUPS Web UI** in Applications. These test packages are for macOS 14 or later on Intel and Apple Silicon, and are unsigned and not notarized.
+2. If the app does not open after installation, open it from **Finder → Applications → CUPS Web UI**.
+3. Select a queue’s **More options → Default Options**, make your changes, and click **Save Defaults**. Saved preferences for the queue remain with CUPS after the app closes.
+4. In 1.0.4, close the app window or choose **Quit CUPS Web UI**. In 1.0.2 or 1.0.3, quit the app itself; closing the browser tab alone does not quit it.
+
+The packaged app does not remove any login service previously installed with the upstream tool. The original command-line workflow is documented below.
+
+---
+
+## About the upstream project
+
 **Web interface for CUPS**: a modern, lightweight, single-binary replacement for the legacy CUPS web interface (`localhost:631`) on macOS.
 
 ![The CUPS webui dashboard in mock mode, showing the summary strip and the printers and queues table](./docs/screenshot.png)
@@ -10,20 +33,6 @@ Designed specifically to address UX barriers in macOS and UNIX environments:
 - **Modern Responsive Interface**: Clean dashboard that follows your Mac's light or dark appearance, built with Tailwind CSS and Lucide icons.
 - **Queue Diagnostics & Stuck Job Remediation**: Identifies stuck print jobs and provides instant one-click cancellation.
 - **Security-First**: Binds to loopback `127.0.0.1:6310` by default, and signs in only the macOS user who runs it. See [SECURITY.md](./SECURITY.md).
-
----
-
-## macOS on-demand app (this fork)
-
-The 1.0.4 test installer puts **CUPS Web UI** in Applications on macOS 14 or later (Intel and Apple Silicon). When opened from the graphical Installer, it tries to open the app once as the signed-in user. If it does not open, use Finder → Applications → CUPS Web UI. The app never needs to open at login.
-
-1. Open the app. Its print dashboard opens in a Mac window, not a browser tab.
-2. Use **More options → Default Options** to edit the queue in the tabbed settings page, then save.
-3. Click the red close button or choose **Quit CUPS Web UI**. Closing the window quits the app and stops its local server. Printing and saved defaults remain with macOS CUPS.
-
-This build does not install a LaunchAgent, login item, or persistent service. Previously installed upstream LaunchAgents are not removed automatically. The normal Terminal workflow below still supports the upstream service if you explicitly opt in.
-
-The test installer is unsigned and not notarized. For the pre-window build that passed a Mac restart test, [download the exact 1.0.2 package](https://github.com/NotSpookyGhost/cups-web-interface/releases/tag/v1.0.2). See the [macOS test and build notes](packaging/macos/README.md).
 
 ## Upstream command-line quick start (optional)
 
