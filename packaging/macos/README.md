@@ -1,22 +1,14 @@
-# macOS field-service installer
+# macOS on-demand field-test installer
 
-This optional wrapper leaves PaperCut's print queue code unchanged. The native
-AppKit application owns one local server process. It handles the macOS Quit
-request, asks that child to stop, and does not wait for active browser clients.
-The installer does not start the server, edit queues, or install a login agent.
+Use the committed [1.0.2 installer](../../CUPS-Web-UI-1.0.2-Restart-Test-Unsigned.pkg) for the no-Terminal workflow in the repository README. It installs the app in Applications; the installer itself can be carried on a USB drive.
 
-Run `bash packaging/macos/build.sh` from a checkout with macOS Xcode Command
-Line Tools. The output is an unsigned test installer, not for customer rollout.
+- Package identifier: `app.bytedev.cups-webui.field-test`
+- Install target: `/Applications/CUPS Web UI.app`
+- Package version: 1.0.2 (unsigned and unnotarized)
+- SHA-256: `53731845635067bf2715b9dbfe7880f36d100b60458922604c977eda666f2056`
+- Included server: upstream [commit 0cb42ce](https://github.com/PaperCutSoftware/cups-web-interface/commit/0cb42ce5580216c5dd3a53980e8565936a7d6dc2), binary SHA-256 `4ca7104596c154ce83e7e23f3b7b3dca8fcea6b9cc22ce834db9783b146cfd84`
+- Included launcher: [Launcher.c](Launcher.c), cross-compiled for Intel and Apple Silicon; universal launcher SHA-256 `0a5f63ac3c13428e3b840a87781cc0f758f682f72fe1ca7330cfcca1b8efe088`
 
-## Acceptance test on a Mac
+The AppKit launcher starts the bundled server as a child when opened, then signals that child to stop on app Quit or during macOS shutdown/restart. It does not wait for browser clients. The tested package has no installer scripts or LaunchAgent. Saved defaults belong to the CUPS queue, not to its editor.
 
-1. Quit the previous test application and check that no other CUPS Web UI instance is running.
-2. Install the 1.0.1 package from USB. Open CUPS Web UI from Applications.
-3. Confirm the browser opens and shows queues. Don't change customer queues.
-4. With the browser still open, select CUPS Web UI in the Dock, then choose Quit
-   from its application menu. Confirm the browser no longer reaches port 6310.
-5. Reopen the app and leave its browser open. Use Apple menu > Restart. The Mac
-   must restart without a Force Quit prompt. Confirm the web UI doesn't auto-start
-   and any previously saved queue defaults are still present.
-6. Repeat on supported Intel and Apple Silicon test systems before deployment.
-   Sign and notarize the installer for customer use.
+Harley confirmed that the Mac restart succeeded while version 1.0.2 was running. That does not replace validation on additional supported Macs or Developer ID signing and notarization for wider rollout. The older `build.sh` and `Launcher.swift` files on this branch build an earlier 1.0.1 draft and do **not** reproduce this package.

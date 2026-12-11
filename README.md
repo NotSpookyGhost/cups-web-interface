@@ -13,7 +13,20 @@ Designed specifically to address UX barriers in macOS and UNIX environments:
 
 ---
 
-## Quick Start
+## macOS on-demand installer (this fork)
+
+[Download CUPS-Web-UI-1.0.2-Restart-Test-Unsigned.pkg](./CUPS-Web-UI-1.0.2-Restart-Test-Unsigned.pkg). Use GitHub’s **Download raw file** button if the file page opens. The same installer can be copied to a USB drive and run on a supported Mac. It installs **CUPS Web UI.app** in **Applications** for Intel and Apple Silicon Macs running macOS 14 or later.
+
+1. Double-click the `.pkg` and follow Installer. No Terminal, Go, or Node.js is needed.
+2. Open **Applications → CUPS Web UI**. The app starts its local interface and opens it in your default browser.
+3. Set and save your queue defaults.
+4. Quit **CUPS Web UI** from its application menu or Dock. Closing the browser tab alone does not quit the app.
+
+The installer does not install a LaunchAgent, add a login item, or start a background service. Leave **Enable Auto-Start** off for this workflow. If you previously enabled the upstream LaunchAgent, disable it separately before using the on-demand app; the installer does not remove it. macOS CUPS stores the settings, so printing and saved defaults continue after quitting or restarting. Reopen the app only when needed.
+
+This is an **unsigned, unnotarized fork test installer**, not an official PaperCut installer. Use it only on authorized test Macs. A Mac’s security policy may block it. See [package provenance and checksum](packaging/macos/README.md).
+
+## Upstream command-line quick start (optional)
 
 A pre-compiled universal binary for macOS (supporting both Apple Silicon and Intel) is included directly in [`bin/cups-webui`](./bin/cups-webui), so you can run the app immediately without installing Go or Node.js.
 
@@ -26,7 +39,7 @@ The interface will be available at `http://127.0.0.1:6310`. Once the server is r
 
 This runs until you close the Terminal window. To keep it running and start it at every login, see step 2.
 
-### 2. Start Automatically at Login (Recommended)
+### 2. Start Automatically at Login (Optional; not needed for the installer)
 Running the install command is all you need. It sets up cups-webui as a background service (a macOS LaunchAgent) that starts every time you log in and restarts if it stops. You don't need to enable anything else in the web interface.
 ```bash
 # Install the service: it starts now and at every login
